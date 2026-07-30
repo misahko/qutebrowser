@@ -4,17 +4,16 @@
 
 """Generic web element related code."""
 
-from typing import Optional, TYPE_CHECKING, Union
-from collections.abc import Iterator
 import collections.abc
-
-from qutebrowser.qt import machinery
-from qutebrowser.qt.core import QUrl, Qt, QEvent, QTimer, QRect, QPointF
-from qutebrowser.qt.gui import QMouseEvent
+from collections.abc import Iterator
+from typing import TYPE_CHECKING, Optional, Union
 
 from qutebrowser.config import config
 from qutebrowser.keyinput import modeman
-from qutebrowser.utils import log, usertypes, utils, qtutils, objreg
+from qutebrowser.qt import machinery
+from qutebrowser.qt.core import QEvent, QPointF, QRect, Qt, QTimer, QUrl
+from qutebrowser.qt.gui import QMouseEvent
+from qutebrowser.utils import log, objreg, qtutils, usertypes, utils
 
 if TYPE_CHECKING:
     from qutebrowser.browser import browsertab
@@ -29,33 +28,30 @@ else:
 
 
 class Error(Exception):
-
     """Base class for WebElement errors."""
 
 
 class OrphanedError(Error):
-
     """Raised when a webelement's parent has vanished."""
 
 
 def css_selector(group: str, url: QUrl) -> str:
     """Get a CSS selector for the given group/URL."""
-    selectors = config.instance.get('hints.selectors', url)
+    selectors = config.instance.get("hints.selectors", url)
     if group not in selectors:
         selectors = config.val.hints.selectors
 
         if group not in selectors:
             raise Error("Undefined hinting group {!r}".format(group))
 
-    return ','.join(selectors[group])
+    return ",".join(selectors[group])
 
 
 # MutableMapping is only generic in Python 3.9+
 class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-arg]
-
     """A wrapper around QtWebKit/QtWebEngine web element."""
 
-    def __init__(self, tab: 'browsertab.AbstractTab') -> None:
+    def __init__(self, tab: "browsertab.AbstractTab") -> None:
         self._tab = tab
 
     def __eq__(self, other: object) -> bool:
@@ -117,10 +113,13 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
         """Set the element value."""
         raise NotImplementedError
 
-    def dispatch_event(self, event: str,
-                       bubbles: bool = False,
-                       cancelable: bool = False,
-                       composed: bool = False) -> None:
+    def dispatch_event(
+        self,
+        event: str,
+        bubbles: bool = False,
+        cancelable: bool = False,
+        composed: bool = False,
+    ) -> None:
         """Dispatch an event to the element.
 
         Args:
@@ -136,8 +135,9 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
         """Insert the given text into the element."""
         raise NotImplementedError
 
-    def rect_on_view(self, *, elem_geometry: QRect = None,
-                     no_js: bool = False) -> QRect:
+    def rect_on_view(
+        self, *, elem_geometry: QRect = None, no_js: bool = False
+    ) -> QRect:
         """Get the geometry of the element relative to the webview.
 
         Args:
@@ -148,7 +148,7 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
 
     def is_writable(self) -> bool:
         """Check whether an element is writable."""
-        return not ('disabled' in self or 'readonly' in self)
+        return not ("disabled" in self or "readonly" in self)
 
     def is_content_editable(self) -> bool:
         """Check if an element has a contenteditable attribute.
@@ -158,7 +158,7 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
             False otherwise.
         """
         try:
-            return self['contenteditable'].lower() not in ['false', 'inherit']
+            return self["contenteditable"].lower() not in ["false", "inherit"]
         except KeyError:
             return False
 
@@ -176,11 +176,11 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
 
     def _is_editable_object(self) -> bool:
         """Check if an object-element is editable."""
-        if 'type' not in self:
+        if "type" not in self:
             log.webelem.debug("<object> without type clicked...")
             return False
-        objtype = self['type'].lower()
-        if objtype.startswith('application/') or 'classid' in self:
+        objtype = self["type"].lower()
+        if objtype.startswith("application/") or "classid" in self:
             # Let's hope flash/java stuff has an application/* mimetype OR
             # at least a classid attribute. Oh, and let's hope images/...
             # DON'T have a classid attribute. HTML sucks.
@@ -197,13 +197,25 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
             True if the element is editable, False otherwise.
         """
         try:
-            objtype = self['type'].lower()
+            objtype = self["type"].lower()
         except KeyError:
             return self.is_writable()
         else:
-            if objtype in ['text', 'email', 'url', 'tel', 'number', 'password',
-                           'search', 'date', 'time', 'datetime',
-                           'datetime-local', 'month', 'week']:
+            if objtype in [
+                "text",
+                "email",
+                "url",
+                "tel",
+                "number",
+                "password",
+                "search",
+                "date",
+                "time",
+                "datetime",
+                "datetime-local",
+                "month",
+                "week",
+            ]:
                 return self.is_writable()
             else:
                 return False
@@ -216,11 +228,13 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
         """
         # Beginnings of div-classes which are actually some kind of editor.
         classes = {
-            'div': ['CodeMirror',  # Javascript editor over a textarea
-                    'kix-',  # Google Docs editor
-                    'ace_'],  # http://ace.c9.io/
-            'pre': ['CodeMirror'],
-            'span': ['cm-'],  # Jupyter Notebook
+            "div": [
+                "CodeMirror",  # Javascript editor over a textarea
+                "kix-",  # Google Docs editor
+                "ace_",
+            ],  # http://ace.c9.io/
+            "pre": ["CodeMirror"],
+            "span": ["cm-"],  # Jupyter Notebook
         }
         relevant_classes = classes[self.tag_name()]
         # pylint: disable=consider-using-any-or-all
@@ -239,35 +253,33 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
         Return:
             True if we should switch to insert mode, False otherwise.
         """
-        roles = ('combobox', 'textbox')
-        log.webelem.debug("Checking if element is editable: {}".format(
-            repr(self)))
+        roles = ("combobox", "textbox")
+        log.webelem.debug("Checking if element is editable: {}".format(repr(self)))
         tag = self.tag_name()
         if self.is_content_editable() and self.is_writable():
             return True
-        elif self.get('role', None) in roles and self.is_writable():
+        elif self.get("role", None) in roles and self.is_writable():
             return True
-        elif tag == 'input':
+        elif tag == "input":
             return self._is_editable_input()
-        elif tag == 'textarea':
+        elif tag == "textarea":
             return self.is_writable()
-        elif tag in ['embed', 'applet']:
+        elif tag in ["embed", "applet"]:
             # Flash/Java/...
             return config.val.input.insert_mode.plugins and not strict
-        elif (not strict and self.is_content_editable_prop() and
-              self.is_writable()):
+        elif not strict and self.is_content_editable_prop() and self.is_writable():
             return True
-        elif tag == 'object':
+        elif tag == "object":
             return self._is_editable_object() and not strict
-        elif tag in ['div', 'pre', 'span']:
+        elif tag in ["div", "pre", "span"]:
             return self._is_editable_classes() and not strict
         return False
 
     def is_text_input(self) -> bool:
         """Check if this element is some kind of text box."""
-        roles = ('combobox', 'textbox')
+        roles = ("combobox", "textbox")
         tag = self.tag_name()
-        return self.get('role', None) in roles or tag in ['input', 'textarea']
+        return self.get("role", None) in roles or tag in ["input", "textarea"]
 
     def remove_blank_target(self) -> None:
         """Remove target from link."""
@@ -285,7 +297,7 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
         if baseurl.isRelative():
             raise ValueError("Need an absolute base URL!")
 
-        for attr in ['href', 'src']:
+        for attr in ["href", "src"]:
             if attr in self:
                 text = self[attr].strip()
                 break
@@ -302,8 +314,8 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
 
     def is_link(self) -> bool:
         """Return True if this AbstractWebElement is a link."""
-        href_tags = ['a', 'area', 'link']
-        return self.tag_name() in href_tags and 'href' in self
+        href_tags = ["a", "area", "link"]
+        return self.tag_name() in href_tags and "href" in self
 
     def _requires_user_interaction(self) -> bool:
         """Return True if clicking this element needs user interaction."""
@@ -329,31 +341,54 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
         """Move cursor to end after clicking."""
         raise NotImplementedError
 
-    def _click_fake_event(self, click_target: usertypes.ClickTarget,
-                          button: Qt.MouseButton = Qt.MouseButton.LeftButton) -> None:
+    def _click_fake_event(
+        self,
+        click_target: usertypes.ClickTarget,
+        button: Qt.MouseButton = Qt.MouseButton.LeftButton,
+    ) -> None:
         """Send a fake click event to the element."""
         pos = self._mouse_pos()
 
-        log.webelem.debug("Sending fake click to {!r} at position {} with "
-                          "target {}".format(self, pos, click_target))
+        log.webelem.debug(
+            "Sending fake click to {!r} at position {} with target {}".format(
+                self, pos, click_target
+            )
+        )
 
         target_modifiers: dict[usertypes.ClickTarget, KeyboardModifierType] = {
             usertypes.ClickTarget.normal: Qt.KeyboardModifier.NoModifier,
-            usertypes.ClickTarget.window: Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ShiftModifier,
+            usertypes.ClickTarget.window: Qt.KeyboardModifier.AltModifier
+            | Qt.KeyboardModifier.ShiftModifier,
             usertypes.ClickTarget.tab: Qt.KeyboardModifier.ControlModifier,
             usertypes.ClickTarget.tab_bg: Qt.KeyboardModifier.ControlModifier,
         }
         if config.val.tabs.background:
-            target_modifiers[usertypes.ClickTarget.tab] |= Qt.KeyboardModifier.ShiftModifier
+            target_modifiers[usertypes.ClickTarget.tab] |= (
+                Qt.KeyboardModifier.ShiftModifier
+            )
         else:
-            target_modifiers[usertypes.ClickTarget.tab_bg] |= Qt.KeyboardModifier.ShiftModifier
+            target_modifiers[usertypes.ClickTarget.tab_bg] |= (
+                Qt.KeyboardModifier.ShiftModifier
+            )
 
         modifiers = target_modifiers[click_target]
 
         events = [
-            QMouseEvent(QEvent.Type.MouseMove, pos, Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier),
+            QMouseEvent(
+                QEvent.Type.MouseMove,
+                pos,
+                Qt.MouseButton.NoButton,
+                Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier,
+            ),
             QMouseEvent(QEvent.Type.MouseButtonPress, pos, button, button, modifiers),
-            QMouseEvent(QEvent.Type.MouseButtonRelease, pos, button, Qt.MouseButton.NoButton, modifiers),
+            QMouseEvent(
+                QEvent.Type.MouseButtonRelease,
+                pos,
+                button,
+                Qt.MouseButton.NoButton,
+                modifiers,
+            ),
         ]
 
         def _send_events_after_delay() -> None:
@@ -385,23 +420,25 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
             self._click_fake_event(click_target)
             return
 
-        tabbed_browser = objreg.get('tabbed-browser', scope='window',
-                                    window=self._tab.win_id)
+        tabbed_browser = objreg.get(
+            "tabbed-browser", scope="window", window=self._tab.win_id
+        )
 
-        if click_target in [usertypes.ClickTarget.tab,
-                            usertypes.ClickTarget.tab_bg]:
+        if click_target in [usertypes.ClickTarget.tab, usertypes.ClickTarget.tab_bg]:
             background = click_target == usertypes.ClickTarget.tab_bg
             tabbed_browser.tabopen(url, background=background)
         elif click_target == usertypes.ClickTarget.window:
             from qutebrowser.mainwindow import mainwindow
+
             window = mainwindow.MainWindow(private=tabbed_browser.is_private)
             window.tabbed_browser.tabopen(url)
             window.show()
         else:
             raise ValueError("Unknown ClickTarget {}".format(click_target))
 
-    def click(self, click_target: usertypes.ClickTarget, *,
-              force_event: bool = False) -> None:
+    def click(
+        self, click_target: usertypes.ClickTarget, *, force_event: bool = False
+    ) -> None:
         """Simulate a click on the element.
 
         Args:
@@ -409,8 +446,11 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
                           to simulate.
             force_event: Force generating a fake mouse event.
         """
-        log.webelem.debug("Clicking {!r} with click_target {}, force_event {}"
-                          .format(self, click_target, force_event))
+        log.webelem.debug(
+            "Clicking {!r} with click_target {}, force_event {}".format(
+                self, click_target, force_event
+            )
+        )
 
         if force_event:
             self._click_fake_event(click_target)
@@ -424,13 +464,16 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
                 log.webelem.debug("Clicking via JS focus()")
                 self._click_editable(click_target)
                 if config.val.input.insert_mode.auto_enter:
-                    modeman.enter(self._tab.win_id, usertypes.KeyMode.insert,
-                                  'clicking input')
+                    modeman.enter(
+                        self._tab.win_id, usertypes.KeyMode.insert, "clicking input"
+                    )
             else:
                 self._click_fake_event(click_target)
-        elif click_target in [usertypes.ClickTarget.tab,
-                              usertypes.ClickTarget.tab_bg,
-                              usertypes.ClickTarget.window]:
+        elif click_target in [
+            usertypes.ClickTarget.tab,
+            usertypes.ClickTarget.tab_bg,
+            usertypes.ClickTarget.window,
+        ]:
             if self.is_link():
                 self._click_href(click_target)
             else:
@@ -441,11 +484,30 @@ class AbstractWebElement(collections.abc.MutableMapping):  # type: ignore[type-a
     def hover(self) -> None:
         """Simulate a mouse hover over the element."""
         pos = self._mouse_pos()
-        event = QMouseEvent(QEvent.Type.MouseMove, pos, Qt.MouseButton.NoButton, Qt.MouseButton.NoButton,
-                            Qt.KeyboardModifier.NoModifier)
+        event = QMouseEvent(
+            QEvent.Type.MouseMove,
+            pos,
+            Qt.MouseButton.NoButton,
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
         self._tab.send_event(event)
 
     def right_click(self) -> None:
         """Simulate a right-click on the element."""
-        self._click_fake_event(usertypes.ClickTarget.normal,
-                               button=Qt.MouseButton.RightButton)
+        self._click_fake_event(
+            usertypes.ClickTarget.normal, button=Qt.MouseButton.RightButton
+        )
+
+    def double_click(self) -> None:
+        """Simulate a double-click on the element."""
+
+        def _second_click() -> None:
+            self._click_fake_event(
+                usertypes.ClickTarget.normal, button=Qt.MouseButton.LeftButton
+            )
+
+        self._click_fake_event(
+            usertypes.ClickTarget.normal, button=Qt.MouseButton.LeftButton
+        )
+        QTimer.singleShot(50, _second_click)
